@@ -1,7 +1,9 @@
+require('dotenv').config()
 const express = require('express')
 const morgan = require('morgan')
 const app = express()
 const cors = require('cors')
+const PhoneBookEntry = require('./models/phonebookEntry')
 
 app.use(express.static('dist'))
 app.use(express.json())
@@ -37,55 +39,66 @@ let persons = [
 ]
 
 app.get('/api/persons', (request, response) => {
-  response.json(persons)
+  PhoneBookEntry.find({}).then(entries => {
+    response.json(entries)
+  })
 })
 
 app.get('/api/persons/:id', (request, response) => {
-  const id = request.params.id
-  const person = persons.find(person => person.id === id)
-  if (person) response.json(person)
-  else response.status(404).end()
+  PhoneBookEntry.findById(request.params.id).then(entries => {
+    response.json(entries)
+  }).catch(error => {
+    console.log('error message: ', error.message);
+    response.status(404)
+  })  
 })
 
 app.get('/api/info', (request , response) => {
-  response.send(
-    `<div><p>Phone book has info for ${persons.length} people<p/><p>${new Date().toISOString()}<p/><div/>`
-  )
+  PhoneBookEntry.find({}).then(entries => {
+    response.send(
+    `<div><p>Phone book has info for ${entries.length} people<p/><p>${new Date().toISOString()}<p/><div/>`
+    )
+  })
 })
 
 app.delete('/api/persons/:id', (request, response) => {
-  const id = request.params.id
-  persons = persons.filter(person => person.id !== id)
-
-  response.status(204).end()
+  PhoneBookEntry.findByIdAndDelete(request.params.id).then(deleted => {
+    console.log('deleted:', deleted)
+    response.status(204).end()
+  }).catch(error => {
+    response.status(404).end()
+    console.log('failed to delete entry');
+  })
 })
 
-const generateId = () => {
-  const maxId = persons.length > 0 ? Math.max(...persons.map(p => Number(p.id))) : 0
-  return String(maxId + 1)
-}
 
 app.post('/api/persons', (request, response) => {
   const body = request.body
 
-  if(!body.name || !body.number) {
-    return response.status(400).json({
-      error: 'Content missing'
-    })
+  if (!body.name || !body.number) {
+    return response.status(400).json({ error: 'content missing' })
   }
 
-  const person = {
+  const person = new PhoneBookEntry({
     name: body.name,
     number: body.number,
-    id: generateId()
-  }
+  })
 
-  persons = persons.concat(person)
-
-  response.json(person)
+  person.save().then(savedPerson => {
+    response.json(savedPerson)
+  })
 })
 
-const PORT = process.env.PORT || 3001
+const PORT = process.env.PORT
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`)
 })
+
+
+
+
+// you have just finished implementing the proxy SO:
+
+// You are now able to deploy fully through render
+
+// and you can run "npm start" here and "npm run dev" on the front end to get a developer enviroment too
